@@ -11,8 +11,11 @@ CFLAGS = -B/compat/linux/bin --sysroot=/compat/linux -std=c99 \
  -Wall -Wextra -Wno-unused-parameter -D__FreeBSD_version=${OSVERSION} -O2
 
 LIBS  = lib32/steam/steamfix.so          \
+        lib64/steam/steamfix.so          \
         lib32/fakenm/libnm.so.0          \
+        lib64/fakenm/libnm.so.0          \
         lib32/fakenm/libnm-glib.so.4     \
+        lib64/fakenm/libnm-glib.so.4     \
         lib32/fakepulse/libpulse.so.0    \
         lib64/fakepulse/libpulse.so.0    \
         lib32/fakeudev/libudev.so.0      \
@@ -33,7 +36,8 @@ LIBS  = lib32/steam/steamfix.so          \
 
 LIBS := ${LIBS:C|(.*)|$(BUILD_DIR)/\1|}
 
-build: $(LIBS) $(BUILD_DIR)/bin/lsu-freebsd-to-linux-env $(BUILD_DIR)/lxbin/lsu-linux-to-freebsd-env
+build: $(LIBS) $(BUILD_DIR)/bin/lsu-freebsd-to-linux-env $(BUILD_DIR)/lxbin/lsu-linux-to-freebsd-env \
+       $(BUILD_DIR)/lxbin-chroot/steam-runtime-launch-client
 
 .for b in 32 64
 
@@ -97,6 +101,10 @@ $(BUILD_DIR)/lxbin/lsu-linux-to-freebsd-env: src/swap-env.c
 	mkdir -p $(BUILD_DIR)/lxbin
 	/compat/linux/bin/cc $(CFLAGS) -o $(.TARGET) src/swap-env.c -D_GNU_SOURCE
 
+$(BUILD_DIR)/lxbin-chroot/steam-runtime-launch-client: src/srt-launch.c
+	mkdir -p $(BUILD_DIR)/bin
+	cc -std=c99 -Wall -Wextra -static -o $(.TARGET) src/srt-launch.c
+
 clean:
 .for f in $(LIBS) $(BUILD_DIR)/bin/lsu-freebsd-to-linux-env $(BUILD_DIR)/lxbin/lsu-linux-to-freebsd-env
 .  if exists($f)
@@ -110,6 +118,7 @@ install:
 	install -d $(PREFIX)/$(PROJECT)/lib32
 	install -d $(PREFIX)/$(PROJECT)/lib64
 	install -d $(PREFIX)/$(PROJECT)/lxbin
+	install -d $(PREFIX)/$(PROJECT)/lxbin-chroot
 .for f in $(LIBS)
 	install -d `dirname $(PREFIX)/$(PROJECT)/${f:C|$(BUILD_DIR)/(.*)|\1|}`
 	install $(f) $(PREFIX)/$(PROJECT)/${f:C|$(BUILD_DIR)/(.*)|\1|}
@@ -128,6 +137,8 @@ install:
  lxbin/xrandr \
  lxbin/zenity \
  $(PREFIX)/$(PROJECT)/lxbin
+	install lxbin-chroot/steam-runtime-launch-client $(PREFIX)/$(PROJECT)/lxbin-chroot
+	install lxbin-chroot/lsof                        $(PREFIX)/$(PROJECT)/lxbin-chroot
 .for t in LSU_FreeBSD_Wine LSU_Proton_8_chroot LSU_Scout_chroot LSU_Sniper_chroot
 	install -d $(PREFIX)/$(PROJECT)/tools/$(t)
 	install -m 0644 tools/$(t)/compatibilitytool.vdf $(PREFIX)/$(PROJECT)/tools/$(t)

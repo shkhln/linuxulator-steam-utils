@@ -27,7 +27,8 @@ static void clear_ld_preload() {
     return;
   }
 
-  if (getenv("LD_PRELOAD") != NULL) {
+  extern char* program_invocation_short_name;
+  if (strcmp(program_invocation_short_name, "steam") == 0 && getenv("LD_PRELOAD") != NULL) {
     unsetenv("LD_PRELOAD");
   }
 }
@@ -152,6 +153,12 @@ int system(const char* command) {
     }
   }
 
+  /* "Steam now requires user namespaces to be enabled" and whatever nonsense */
+
+  if (strstr(command, "steam-runtime-check-requirements") != NULL) {
+    return 0;
+  }
+
   purge_reaper(command);
 
   return libc_system(command);
@@ -180,6 +187,10 @@ int execvpe(const char* file, char* const argv[], char* const envp[]) {
     libc_execvpe = dlsym(RTLD_NEXT, "execvpe");
   }
 
+  if (strstr(file, "/steamrt64/pv-run.sh") != NULL) {
+    return libc_execvpe("lsu-steam-client-chroot", argv, envp);
+  }
+
   for (int i = 0; argv[i] != NULL; i++) {
     purge_reaper(argv[i]);
   }
@@ -193,6 +204,10 @@ int execv(const char* file, char* const argv[]) {
 
   if (!libc_execv) {
     libc_execv = dlsym(RTLD_NEXT, "execv");
+  }
+
+  if (strstr(file, "srt-logger") != NULL) {
+    return -1;
   }
 
   int arg_count = 0;
