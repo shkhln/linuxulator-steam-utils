@@ -246,6 +246,13 @@ ENV['SYSTEM_PATH']                          = bin_path
 
 ENV['PRESSURE_VESSEL_BWRAP'] ||= File.expand_path('../lxbin/lsu-bwrap-stub', __dir__)
 
+# lsu-launcher-service can be started independently and
+# won't necessarily inherit the original env vars
+ENV['LSU_INITIAL_LSU_LINUX_LD_LIBRARY_PATH'] = ENV['LSU_LINUX_LD_LIBRARY_PATH']
+ENV['LSU_INITIAL_LSU_LINUX_PATH']            = ENV['LSU_LINUX_PATH']
+ENV['LSU_INITIAL_LD_LIBRARY_PATH']           = ENV['LD_LIBRARY_PATH']
+ENV['LSU_INITIAL_PATH']                      = ENV['PATH']
+
 # clean up leftover LSU_TMPDIR_PATH mounts, if any
 # (note that we deliberately keep them if there is no cookie)
 safe_system(File.join(__dir__, 'lsu-umount')) if read_tmp_dir_cookie()
@@ -256,6 +263,13 @@ for signal in [:HUP, :INT, :TERM]
     system(File.join(__dir__, 'lsu-kill'),   opts)
     system(File.join(__dir__, 'lsu-umount'), opts) if read_tmp_dir_cookie()
     exit
+  end
+end
+
+Thread.new do
+  loop do
+    system(File.join(__dir__, 'lsu-launcher-service'))
+    sleep 1
   end
 end
 
@@ -277,6 +291,7 @@ loop do
   if status == 42
     pwarn "Restarting Steam..."
   else
+    Process.kill(:TERM, 0)
     exit(status)
   end
 end

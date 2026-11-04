@@ -113,6 +113,9 @@ mounts = []
 if try_mount('tmpfs', 'tmpfs', mroot, 'nocover')
   mounts << mroot
   begin
+    # we need this for the chroot with the Steam client itself
+    mounts << mount('nullfs', File.join(LSU_TMPDIR_PATH, 'lsu-launcher-service'), File.join(mroot, 'lsu-launcher-service'))
+
     # SteamLinuxRuntime
     FileUtils.mkdir_p(File.join(mroot, 'usr'))
     system('sh', '-c', 'set -o pipefail && cd "$0" && zgrep -v x-flatdeb-hardlink= ../usr-mtree.txt.gz | tar -c @- | tar --cd "$1" -x',
