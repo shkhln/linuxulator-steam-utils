@@ -123,6 +123,101 @@ class NVList
   end
 end
 
+def handle_request(request, client)
+
+  forwarded_fds = if request.exists?('forward-fd')
+    request.get_number_array('forward-fd-orig')
+      .zip(request.get_descriptor_array('forward-fd'))
+      .to_h
+  else
+    {}
+  end
+  #~ pp [:forwarded, forwarded_fds]
+
+  args = request.get_string_array('args')
+  #~ p [:args, args]
+
+  if args.first =~ /steam-runtime-supervisor$/
+    args.shift
+    loop do
+      arg = args.shift
+      case arg
+        when '--'
+          break
+        when '--terminate-when-signaled'
+          # we don't care
+        when /--edit-env-fd=(\d+)/
+          p [:fd, $1.to_i]
+          p IO.open(forwarded_fds[$1.to_i]).read # ?
+        else
+          raise [:arg, arg].inspect
+      end
+    end
+  end
+
+  # this is awkward
+  args.each do |arg|
+    arg.gsub!(LSU_IN_CHROOT, File.expand_path('..', __dir__))
+  end
+
+  fd0 = request.get_descriptor('fd0')
+  fd1 = request.get_descriptor('fd1')
+  fd2 = request.get_descriptor('fd2')
+
+  cwd = request.get_string('cwd')
+
+  env = request.get_string_array('env').map{|pair| pair.split('=', 2)}.to_h
+
+  # ?
+  env.delete('LD_PRELOAD')
+  env.delete('LSU_LINUX_LD_PRELOAD')
+  env['LD_LIBRARY_PATH']           = env['_LD_LIBRARY_PATH']
+  env['LSU_LINUX_LD_LIBRARY_PATH'] = env['_LSU_LINUX_LD_LIBRARY_PATH']
+  env['LSU_LINUX_PATH']            = env['_LSU_LINUX_PATH']
+  env['PATH']                      = env['_PATH']
+
+  response = NVList.create
+  begin
+    pwarn "Launching #{args.join(' ')}"
+
+    opts = {chdir: cwd, in: fd0, out: fd1, err: fd2, unsetenv_others: true, pgroup: true}
+
+    pid = begin
+      spawn(env, [File.join(__dir__, 'lsu-freebsd-to-linux-env')] * 2, *args, opts)
+    rescue Errno::ENOENT
+      nil
+    end
+
+    exit_code = if pid
+      t = Thread.new do
+        begin
+          Process.wait(pid)
+          $?
+        rescue Errno::ECHILD
+          nil
+        end
+      end
+
+      while !t.join(1)
+        # did somebody drop the connection?
+        begin
+          system("kill -9 -- -#{pid}") if !client.recv_nonblock(1, Socket::MSG_PEEK)
+        rescue IO::WaitReadable
+          # do nothing
+        end
+      end
+
+      t.value && t.value.exitstatus ? t.value.exitstatus : 1
+    else
+      1
+    end
+    response.add_number('exit-code', exit_code)
+    response.send(client) # we ignore any errors there
+  ensure
+    response.destroy
+  end
+end
+
 socket_path = File.join(LSU_TMPDIR_PATH, 'steam-runtime-steamrt/lsu-launcher-socket')
 FileUtils.rm_f(socket_path)
 
@@ -130,76 +225,17 @@ server = UNIXServer.new(socket_path)
 begin
   loop do
     client = server.accept
-    begin
-      request = NVList.receive(client)
-      next if !request
+    Thread.new do
       begin
-        forwarded_fds = if request.exists?('forward-fd')
-          request.get_number_array('forward-fd-orig')
-            .zip(request.get_descriptor_array('forward-fd'))
-            .to_h
-        else
-          {}
-        end
-        pp [:forwarded, forwarded_fds]
-
-        args = request.get_string_array('args')
-        p [:args, args]
-
-        if args.first =~ /steam-runtime-supervisor$/
-          args.shift
-          loop do
-            arg = args.shift
-            case arg
-              when '--'
-                break
-              when '--terminate-when-signaled'
-                # we don't care
-              when /--edit-env-fd=(\d+)/
-                p [:fd, $1.to_i]
-                p IO.open(forwarded_fds[$1.to_i]).read # ?
-              else
-                p [:arg, arg]
-            end
-          end
-        end
-
-        # this is awkward
-        args.each do |arg|
-          arg.gsub!(LSU_IN_CHROOT, File.expand_path('..', __dir__))
-        end
-
-        fd0 = request.get_descriptor('fd0')
-        fd1 = request.get_descriptor('fd1')
-        fd2 = request.get_descriptor('fd2')
-
-        cwd = request.get_string('cwd')
-
-        env = request.get_string_array('env').map{|pair| pair.split('=', 2)}.to_h
-        pp [:env, env]
-
-        # ?
-        env.delete('LD_PRELOAD')
-        env.delete('LSU_LINUX_LD_PRELOAD')
-        env['LD_LIBRARY_PATH']           = env['_LD_LIBRARY_PATH']
-        env['LSU_LINUX_LD_LIBRARY_PATH'] = env['_LSU_LINUX_LD_LIBRARY_PATH']
-        env['LSU_LINUX_PATH']            = env['_LSU_LINUX_PATH']
-        env['PATH']                      = env['_PATH']
-
-        response = NVList.create
+        request = NVList.receive(client)
         begin
-          opts = {chdir: cwd, in: fd0, out: fd1, err: fd2, unsetenv_others: true}
-          system(env, [File.join(__dir__, 'lsu-freebsd-to-linux-env')] * 2, *args, opts)
-          response.add_number('exit-code', $?.exitstatus)
-          response.send(client) # we ignore any errors there
+          handle_request(request, client)
         ensure
-          response.destroy
+          request.destroy
         end
       ensure
-        request.destroy
+        client.close
       end
-    ensure
-      client.close
     end
   end
 ensure
