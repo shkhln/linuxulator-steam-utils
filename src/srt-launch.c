@@ -15,7 +15,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 
-#define LSU_LAUNCHER_SOCKET "/lsu-launcher-socket"
+#define LSU_LAUNCHER_SOCKET "/lsu-launcher-service/launcher-socket"
 
 int main(int argc, char* argv[], char* envp[]) {
 

@@ -218,7 +218,12 @@ def handle_request(request, client)
   end
 end
 
-socket_path = File.join(LSU_TMPDIR_PATH, 'steam-runtime-steamrt/lsu-launcher-socket')
+init_tmp_dir()
+
+socket_dir = File.join(LSU_TMPDIR_PATH, 'lsu-launcher-service')
+FileUtils.mkdir_p(socket_dir)
+
+socket_path = File.join(socket_dir, 'launcher-socket')
 FileUtils.rm_f(socket_path)
 
 server = UNIXServer.new(socket_path)

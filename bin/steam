@@ -264,6 +264,13 @@ for signal in [:HUP, :INT, :TERM]
   end
 end
 
+Thread.new do
+  loop do
+    system(File.join(__dir__, 'lsu-launcher-service'))
+    sleep 1
+  end
+end
+
 loop do
   safe_system(File.join(__dir__, 'lsu-patch-steam'))
   safe_system(File.join(__dir__, 'lsu-upgrade-steam-runtime'))
