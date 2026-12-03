@@ -293,6 +293,7 @@ loop do
   if steam_exit_status == 42
     pwarn "Restarting Steam..."
   else
+    Process.kill(:TERM, 0)
     exit(steam_exit_status || 1)
   end
 end
