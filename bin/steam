@@ -246,18 +246,22 @@ ENV['_LSU_LINUX_PATH']            = ENV['LSU_LINUX_PATH']
 ENV['_LD_LIBRARY_PATH']           = ENV['LD_LIBRARY_PATH']
 ENV['_PATH']                      = ENV['PATH']
 
+steam_pid = read_steam_pid()
+is_steam_running = if steam_pid
+  begin
+    Process.kill(0, steam_pid)
+    true
+  rescue Errno::ESRCH
+    false
+  end
+else
+  false
+end
+
 # clean up leftover LSU_TMPDIR_PATH mounts, if any
 # (note that we deliberately keep them if there is no cookie)
-if read_tmp_dir_cookie()
-  steam_pid = read_steam_pid()
-  if steam_pid
-    begin
-      Process.kill(0, steam_pid)
-      # something is already running, better to skip lsu-umount
-    rescue Errno::ESRCH
-      safe_system(File.join(__dir__, 'lsu-umount'))
-    end
-  end
+if !is_steam_running && read_tmp_dir_cookie()
+  safe_system(File.join(__dir__, 'lsu-umount'))
 end
 
 for signal in [:HUP, :INT, :TERM]
@@ -268,10 +272,12 @@ for signal in [:HUP, :INT, :TERM]
   end
 end
 
-Thread.new do
-  loop do
-    system(File.join(__dir__, 'lsu-launcher-service'))
-    sleep 1
+if !is_steam_running
+  Thread.new do
+    loop do
+      system(File.join(__dir__, 'lsu-launcher-service'))
+      sleep 1
+    end
   end
 end
 
