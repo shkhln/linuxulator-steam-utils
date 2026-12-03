@@ -248,18 +248,22 @@ ENV['_PATH']                      = ENV['PATH']
 
 # clean up leftover LSU_TMPDIR_PATH mounts, if any
 # (note that we deliberately keep them if there is no cookie)
-begin
-  Process.kill(0, read_steam_pid())
-  # something is already running, better to skip lsu-umount
-rescue Errno::ESRCH
-  safe_system(File.join(__dir__, 'lsu-umount')) if read_tmp_dir_cookie()
+if read_tmp_dir_cookie()
+  steam_pid = read_steam_pid()
+  if steam_pid
+    begin
+      Process.kill(0, steam_pid)
+      # something is already running, better to skip lsu-umount
+    rescue Errno::ESRCH
+      safe_system(File.join(__dir__, 'lsu-umount'))
+    end
+  end
 end
 
 for signal in [:HUP, :INT, :TERM]
   Signal.trap(signal) do
-    opts = STDOUT.tty? ? {} : {[:err, :out] => '/dev/null'}
-    system(File.join(__dir__, 'lsu-kill'),   opts)
-    system(File.join(__dir__, 'lsu-umount'), opts) if read_tmp_dir_cookie()
+    opts = STDOUT.tty? ? {} : {[:err, :out] => '/dev/null'} # ?
+    system(File.join(__dir__, 'lsu-umount'), opts) if ENV['LSU_COOKIE'] == read_tmp_dir_cookie()
     exit
   end
 end
@@ -275,23 +279,20 @@ loop do
   safe_system(File.join(__dir__, 'lsu-patch-steam'))
   safe_system(File.join(__dir__, 'lsu-upgrade-steam-runtime'))
 
-  if !File.exist?(File.join(STEAM_ROOT_PATH, 'steamrt64/steam')) || File.exist?(File.join(STEAM_ROOT_PATH, '.steam-disable-steamrt64-client'))
-    system([File.join(__dir__, 'lsu-freebsd-to-linux-env')] * 2, File.join(STEAM_ROOT_PATH, 'ubuntu12_32/steam'), *ARGV)
-  else
-    system([File.join(__dir__, 'lsu-freebsd-to-linux-env')] * 2, File.join(STEAM_ROOT_PATH, 'steamrt64/steam'), *ARGV)
-  end
-  steam = $?
+  steam_executable_path = File.join(STEAM_ROOT_PATH, 'steamrt64/steam')
 
-  # we only do cleanup for the main Steam client instance
-  if steam.pid == read_steam_pid()
-    # even normal exit still leaves steamwebhelper processes
-    system(File.join(__dir__, 'lsu-kill'))
-    system(File.join(__dir__, 'lsu-umount')) if read_tmp_dir_cookie()
+  if !File.exist?(steam_executable_path) || File.exist?(File.join(STEAM_ROOT_PATH, '.steam-disable-steamrt64-client'))
+    steam_executable_path = File.join(STEAM_ROOT_PATH, 'ubuntu12_32/steam')
   end
 
-  if steam.exitstatus == 42
+  system([File.join(__dir__, 'lsu-freebsd-to-linux-env')] * 2, steam_executable_path, *ARGV)
+  steam_exit_status = $?.exitstatus
+
+  system(File.join(__dir__, 'lsu-umount')) if ENV['LSU_COOKIE'] == read_tmp_dir_cookie()
+
+  if steam_exit_status == 42
     pwarn "Restarting Steam..."
   else
-    exit(steam.exitstatus || 1)
+    exit(steam_exit_status || 1)
   end
 end
