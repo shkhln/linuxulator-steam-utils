@@ -125,6 +125,13 @@ end
 
 def handle_request(request, client)
 
+  return if !request.exists?('args')
+  return if !request.exists?('cwd')
+  return if !request.exists?('fd0')
+  return if !request.exists?('fd1')
+  return if !request.exists?('fd2')
+  return if !request.exists?('env')
+
   forwarded_fds = if request.exists?('forward-fd')
     request.get_number_array('forward-fd-orig')
       .zip(request.get_descriptor_array('forward-fd'))
@@ -132,10 +139,8 @@ def handle_request(request, client)
   else
     {}
   end
-  #~ pp [:forwarded, forwarded_fds]
 
   args = request.get_string_array('args')
-  #~ p [:args, args]
 
   if args.first =~ /steam-runtime-supervisor$/
     args.shift
@@ -147,8 +152,7 @@ def handle_request(request, client)
         when '--terminate-when-signaled'
           # we don't care
         when /--edit-env-fd=(\d+)/
-          p [:fd, $1.to_i]
-          p IO.open(forwarded_fds[$1.to_i]).read # ?
+          #~ p IO.open(forwarded_fds[$1.to_i]).read # ?
         else
           raise [:arg, arg].inspect
       end
@@ -160,11 +164,11 @@ def handle_request(request, client)
     arg.gsub!(LSU_IN_CHROOT, File.expand_path('..', __dir__))
   end
 
+  cwd = request.get_string('cwd')
+
   fd0 = request.get_descriptor('fd0')
   fd1 = request.get_descriptor('fd1')
   fd2 = request.get_descriptor('fd2')
-
-  cwd = request.get_string('cwd')
 
   env = request.get_string_array('env').map{|pair| pair.split('=', 2)}.to_h
 
@@ -233,10 +237,12 @@ begin
     Thread.new do
       begin
         request = NVList.receive(client)
-        begin
-          handle_request(request, client)
-        ensure
-          request.destroy
+        if request
+          begin
+            handle_request(request, client)
+          ensure
+            request.destroy
+          end
         end
       ensure
         client.close

@@ -80,6 +80,9 @@ int main(int argc, char* argv[], char* envp[]) {
   }
 
   nvlist_t* response = nvlist_recv(sock_fd, 0);
+  if (response == NULL) {
+    err(1, "nvlist_recv() failed");
+  }
 
   return nvlist_get_number(response, "exit-code");
 }
