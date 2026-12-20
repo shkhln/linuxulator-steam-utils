@@ -25,6 +25,8 @@ def perr(msg)
   else
     STDERR.puts msg
   end
+rescue IOError, SystemCallError
+  # Ignore unavailable stderr.
 end
 
 def pwarn(msg)
@@ -33,6 +35,8 @@ def pwarn(msg)
   else
     STDERR.puts msg
   end
+rescue IOError, SystemCallError
+  # Ignore unavailable stderr.
 end
 
 def with_env(vars)
