@@ -157,8 +157,11 @@ def set_up()
           end
 
           # Use host GStreamer plugins.
-          raise if !str.gsub!('self.env["GST_PLUGIN_SYSTEM_PATH_1_0"] = \':\'.join([lib + "/gstreamer-1.0" for lib in ld_library_path])',
-                               'self.env["GST_PLUGIN_SYSTEM_PATH_1_0"] = "/usr/local/lib/gstreamer-1.0"')
+          if PROTON_VERSION.to_i > 10
+            raise if !str.gsub!(
+              'self.env["GST_PLUGIN_SYSTEM_PATH_1_0"] = \':\'.join([lib + "/gstreamer-1.0" for lib in ld_library_path])',
+              'self.env["GST_PLUGIN_SYSTEM_PATH_1_0"] = "/usr/local/lib/gstreamer-1.0"')
+          end
 
           File.write(target, str)
           File.chmod(0700, target)
