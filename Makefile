@@ -139,7 +139,7 @@ install:
  $(PREFIX)/$(PROJECT)/lxbin
 	install lxbin-chroot/steam-runtime-launch-client $(PREFIX)/$(PROJECT)/lxbin-chroot
 	install lxbin-chroot/lsof                        $(PREFIX)/$(PROJECT)/lxbin-chroot
-.for t in LSU_FreeBSD_Wine LSU_Proton_8_chroot LSU_Scout_chroot LSU_Sniper_chroot
+.for t in LSU_FreeBSD_Wine LSU_Proton_8_chroot LSU_Scout_chroot LSU_Sniper_chroot LSU_SLR_4_chroot
 	install -d $(PREFIX)/$(PROJECT)/tools/$(t)
 	install -m 0644 tools/$(t)/compatibilitytool.vdf $(PREFIX)/$(PROJECT)/tools/$(t)
 	install -m 0644 tools/$(t)/toolmanifest.vdf      $(PREFIX)/$(PROJECT)/tools/$(t)

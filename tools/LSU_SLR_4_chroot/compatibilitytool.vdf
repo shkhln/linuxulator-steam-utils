@@ -1,0 +1,13 @@
+"compatibilitytools"
+{
+  "compat_tools"
+  {
+    "LSU_SLR_4_chroot"
+    {
+      "install_path" "."
+      "display_name" "LSU chroot with Steam Runtime 4"
+      "from_oslist"  "linux"
+      "to_oslist"    "linux"
+    }
+  }
+}
