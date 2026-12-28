@@ -5,10 +5,10 @@ require 'fileutils'
 
 raise 'Never run this script as root!' if `id -u`.chomp == '0'
 
-STEAM_DIST_NAME = 'steam_1.0.0.79.tar.gz'
+STEAM_DIST_NAME = 'steam_1.0.0.87.tar.gz'
 
 SHA256 = {
-  'steam_1.0.0.79.tar.gz': '3a0012daf5889311c2e1dcf33a587b409019b66d893a52192df6947e18f1ec46'
+  'steam_1.0.0.87.tar.gz': '649375d2f9377f8009aaf3e2ff09978041eb9114897d9c5a3886f1d82e27ba1f'
 }
 
 DUMB_PERSON_FLAG = '--allow-stealing-my-passwords,-browser-history-and-ssh-keys'
@@ -50,7 +50,7 @@ Dir.chdir(steam_root) do
 
     set_up_file(STEAM_DIST_NAME) do
       STDERR.puts 'Downloading Steam...'
-      system("fetch http://repo.steampowered.com/steam/pool/steam/s/steam/#{STEAM_DIST_NAME} || fetch http://repo.steampowered.com/steam/archive/stable/#{STEAM_DIST_NAME}")
+      system("fetch http://repo.steampowered.com/steam/archive/stable/#{STEAM_DIST_NAME}")
     end
 
     verify_checksum(STEAM_DIST_NAME)
